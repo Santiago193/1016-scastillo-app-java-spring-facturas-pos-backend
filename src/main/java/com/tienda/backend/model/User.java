@@ -2,8 +2,9 @@ package com.tienda.backend.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
@@ -12,38 +13,49 @@ import java.util.List;
 @Entity
 @Table(name = "usuarios")
 @Data
-public class User implements UserDetails { // <--- VITAL: Implementar esta interfaz
-    
+@NoArgsConstructor
+@AllArgsConstructor
+public class User implements UserDetails {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(unique = true, nullable = false)
-    private String username;
+    private String email;
 
-    @Column(nullable = false)
+    @Column(nullable = true) // Nullable para soportar usuarios de Google que no configuran contraseña local
     private String password;
 
-    @Column(nullable = false)
-    private String role; // "ADMIN" o "EMPLEADO"
+    private String nombre;
 
-    // --- MÉTODOS DE USERDETAILS (Lo que Spring Security necesita) ---
+    @Column(name = "google_id", unique = true)
+    private String googleId;
+
+    @Column(nullable = false)
+    private Boolean activo = true;
+
+    // --- MÉTODOS DE USERDETAILS ---
+
+    @Override
+    public String getUsername() {
+        return this.email; // El identificador principal pasa a ser el email
+    }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        // Convierte tu string de rol en un objeto que Spring entiende
-        // Se suele usar el prefijo ROLE_ por convención
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role));
+        // En multi-tenant, los roles se extraen del JWT y se inyectan en el filtro de seguridad
+        return List.of();
     }
 
     @Override
     public boolean isAccountNonExpired() {
-        return true; // Cambiar si manejas expiración de cuentas
+        return true;
     }
 
     @Override
     public boolean isAccountNonLocked() {
-        return true; // Cambiar si manejas bloqueo de usuarios
+        return true;
     }
 
     @Override
@@ -53,6 +65,6 @@ public class User implements UserDetails { // <--- VITAL: Implementar esta inter
 
     @Override
     public boolean isEnabled() {
-        return true;
+        return this.activo;
     }
 }

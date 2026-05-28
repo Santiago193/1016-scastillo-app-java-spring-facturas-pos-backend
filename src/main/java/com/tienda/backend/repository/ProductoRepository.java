@@ -9,11 +9,15 @@ import java.util.Optional;
 @Repository
 public interface ProductoRepository extends JpaRepository<Producto, Long> {
     
-    // Para el Admin: Ver todo (ya lo da JpaRepository con findAll)
-    
-    // Para el POS: Solo productos activos y con existencia
-    List<Producto> findByActivoTrueAndStockGreaterThan(Integer stock);
+    // Para el Admin de la tienda: Ver todos los productos de SU tienda
+    List<Producto> findByTiendaId(Long tiendaId);
 
-    // Buscar por código de barras (Solo si está activo)
-    Optional<Producto> findByCodigoBarrasAndActivoTrue(String codigoBarras);
+    // Buscar un producto por ID dentro de una tienda específica
+    Optional<Producto> findByIdAndTiendaId(Long id, Long tiendaId);
+    
+    // Para el POS de la tienda: Solo productos activos y con existencia de SU tienda
+    List<Producto> findByTiendaIdAndActivoTrueAndStockGreaterThan(Long tiendaId, Integer stock);
+
+    // Buscar por código de barras y tienda (Solo si está activo)
+    Optional<Producto> findByTiendaIdAndCodigoBarrasAndActivoTrue(Long tiendaId, String codigoBarras);
 }
