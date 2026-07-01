@@ -86,3 +86,44 @@ Angular :4200
 | Producción | Backend | A definir (VPS / cloud) |
 | Producción | Base de datos | PostgreSQL (variable DB_PASSWORD) |
 | Producción | SRI | Ambiente producción (ambienteSri=2) |
+
+---
+
+## Patrones de código establecidos
+
+> Extraídos del código existente. Todo código nuevo debe seguir estos patrones.
+
+### DTOs
+
+- Las clases DTO usan anotaciones Lombok: `@Data` mínimo; agregar `@AllArgsConstructor` y `@NoArgsConstructor` cuando se necesita serialización/deserialización explícita.
+- Para requests con estructura compleja (listas, objetos anidados) se crea una clase `@Data` dedicada en el paquete `dto/`.
+- Para requests simples (1-3 campos planos) se acepta `Map<String, String>` o `Map<String, Object>` directamente en el controller.
+- No se usan Java records como DTOs (aún no establecido en el proyecto).
+
+### Controllers
+
+- Anotaciones base: `@RestController` + `@RequestMapping("/api/...")` + `@RequiredArgsConstructor`.
+- **Multi-tenant obligatorio**: todo controller que acceda a datos de tienda debe llamar `TiendaContextHolder.getTiendaId()` al inicio y retornar `400` con `Map.of("error", "...")` si es `null`.
+- **Manejo de errores inline**: los errores se retornan directamente como `ResponseEntity` con `Map.of("error", "mensaje")`. No se usa `@ControllerAdvice` ni excepciones tipadas con handler global.
+- Tipo de retorno: `ResponseEntity<?>` en todos los endpoints.
+- Verificación de roles: método privado `tienePermisoX()` que lee `TiendaContextHolder.getRoles()`.
+- Logger: `LoggerFactory.getLogger(ClassName.class)` para eventos relevantes (login, creación, errores inesperados).
+
+### Modelos / Entidades
+
+- Anotaciones: `@Entity` + `@Table(name = "...")` + `@Data` + `@NoArgsConstructor` + `@AllArgsConstructor`.
+- IDs: `@Id` + `@GeneratedValue(strategy = GenerationType.IDENTITY)`.
+- Relaciones con `Tienda`: `@ManyToOne(fetch = FetchType.LAZY)` + `@JoinColumn(name = "tienda_id")`.
+- Auditoría de fecha: campo `createdAt` con `@PrePersist` cuando la entidad lo requiere.
+- El módulo `billing` referencia `tiendaId` como `Long` lógico (sin FK a `tiendas`), para mantener el desacoplamiento entre módulos.
+
+### Seguridad / Multi-tenancy
+
+- `TiendaContextHolder` provee `getTiendaId()`, `getRoles()` y `getUsuario()` desde el contexto del request JWT.
+- El `tiendaId` del JWT es la fuente de verdad para el aislamiento de datos — nunca confiar en un `tiendaId` del body del request.
+- `SecurityConfig` usa `anyRequest().authenticated()` como regla base; los nuevos endpoints protegidos no requieren cambios en config. Solo agregar a `.requestMatchers(...).permitAll()` si el endpoint es público.
+
+### Transacciones
+
+- Operaciones que modifican múltiples entidades (ej: descontar stock + crear venta) deben anotarse con `@Transactional` en la capa de servicio.
+- Los controllers no acceden directamente a repositorios para operaciones de escritura compuestas — deben delegar a un `Service`.
